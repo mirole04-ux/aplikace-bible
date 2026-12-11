@@ -1,0 +1,40 @@
+name: Jednorazovy import ukazky
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/import-preview.yml'
+permissions:
+  contents: write
+concurrency:
+  group: preview-import
+  cancel-in-progress: false
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Import fixed snapshot
+        shell: bash
+        run: |
+          set -euo pipefail
+          if test -f index.html; then
+            echo "Snapshot already present; no automatic updates."
+            exit 0
+          fi
+          tmp="$(mktemp -d)"
+          curl --fail --location --retry 3 'https://codeload.github.com/mirole04-ux/biblicka-dobrodruzstvi/tar.gz/9fcb97737114079d472fe708f715ebbc28354580' -o "$tmp/source.tar.gz"
+          tar -xzf "$tmp/source.tar.gz" -C "$tmp"
+          src="$tmp/biblicka-dobrodruzstvi-9fcb97737114079d472fe708f715ebbc28354580/nahled-7f4c92b6d1"
+          test -f "$src/index.html"
+          cp -a "$src/." .
+          touch .nojekyll
+          test -f assets/tile-atlas.webp
+          test -f app.js
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .
+          git commit -m "Import frozen preview"
+          git push origin main
